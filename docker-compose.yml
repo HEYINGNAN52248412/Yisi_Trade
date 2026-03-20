@@ -6,9 +6,8 @@ services:
       POSTGRES_DB: yisitrade
       POSTGRES_USER: yisi
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-    # Expose to host for local dev (Prisma, backend on host). Remove in production.
-    ports:
-      - "127.0.0.1:5432:5432"
+    # ports:
+    #   - "127.0.0.1:5432:5432"  # Uncomment for local dev only
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,8 +28,10 @@ services:
     environment:
       DATABASE_URL: postgresql://yisi:${DB_PASSWORD}@db:5432/yisitrade
       JWT_SECRET: ${JWT_SECRET}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      FRONTEND_URL: ${FRONTEND_URL}
+      NODE_ENV: production
       PORT: "3000"
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
     expose:
       - "3000"
     networks:
