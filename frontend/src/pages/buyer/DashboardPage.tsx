@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { Card, Col, Row, Statistic, List, Tag, Spin, Typography } from "antd";
+import { FileAddOutlined, FileTextOutlined, MessageOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useAuthStore } from "../../stores/authStore";
+import { getBuyIntents } from "../../api/intents";
+import { getOrders } from "../../api/orders";
+import { getUnreadCount } from "../../api/messages";
+import type { Order } from "../../types";
+
+const { Title } = Typography;
+const statusColor: Record<string, string> = { MATCHED: "blue", IN_PROGRESS: "processing", MEETING_SCHEDULED: "purple", COMPLETED: "success", CANCELLED: "error" };
+
+export default function BuyerDashboardPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({ pendingIntents: 0, activeOrders: 0, unread: 0 });
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const [intents, orders, unread] = await Promise.all([getBuyIntents(), getOrders(), getUnreadCount()]);
+        setStats({ pendingIntents: intents.filter((i) => i.status === "PENDING").length, activeOrders: orders.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED").length, unread });
+        setRecentOrders(orders.slice(0, 5));
+      } finally { setLoading(false); }
+    }
+    load();
+  }, []);
+
+  if (loading) return <div style={{ textAlign: "center", padding: 64 }}><Spin size="large" /></div>;
+
+  return (
+    <div>
+      <Title level={2}>{t("buyer.welcome", { company: user?.companyName || user?.name })}</Title>
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={8}><Card hoverable onClick={() => navigate("/buyer/intents")} style={{ borderTop: "3px solid #1890ff" }}><Statistic title={t("buyer.pendingIntents")} value={stats.pendingIntents} prefix={<FileAddOutlined />} valueStyle={{ color: "#1890ff" }} /></Card></Col>
+        <Col xs={24} sm={8}><Card hoverable onClick={() => navigate("/buyer/orders")} style={{ borderTop: "3px solid #722ed1" }}><Statistic title={t("buyer.activeOrders")} value={stats.activeOrders} prefix={<FileTextOutlined />} valueStyle={{ color: "#722ed1" }} /></Card></Col>
+        <Col xs={24} sm={8}><Card hoverable onClick={() => navigate("/buyer/messages")} style={{ borderTop: "3px solid #eb2f96" }}><Statistic title={t("buyer.unreadMessages")} value={stats.unread} prefix={<MessageOutlined />} valueStyle={{ color: "#eb2f96" }} /></Card></Col>
+      </Row>
+      <Card title={t("buyer.recentOrders")}>
+        {recentOrders.length === 0 ? <div style={{ color: "#8c8c8c" }}>{t("buyer.noOrders")}</div> : (
+          <List dataSource={recentOrders} renderItem={(order) => (
+            <List.Item style={{ cursor: "pointer" }} onClick={() => navigate(`/buyer/orders/${order.id}`)}>
+              <List.Item.Meta title={order.buyIntent?.product || t("sidebar.orders")} description={new Date(order.createdAt).toLocaleDateString()} />
+              <Tag color={statusColor[order.status]}>{t(`status.${order.status}`)}</Tag>
+            </List.Item>
+          )} />
+        )}
+      </Card>
+    </div>
+  );
+}

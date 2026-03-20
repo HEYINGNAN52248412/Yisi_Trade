@@ -1,0 +1,58 @@
+import { useEffect, useState } from "react";
+import { Table, Tag, Typography, Button, Popconfirm, message } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { getOrders, unmatchOrder } from "../../api/orders";
+import type { Order } from "../../types";
+
+const { Title } = Typography;
+
+const statusColor: Record<string, string> = { MATCHED: "blue", IN_PROGRESS: "processing", MEETING_SCHEDULED: "purple", COMPLETED: "success", CANCELLED: "error" };
+
+export default function AdminOrdersPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadOrders = () => {
+    setLoading(true);
+    getOrders().then(setOrders).finally(() => setLoading(false));
+  };
+
+  useEffect(() => { loadOrders(); }, []);
+
+  const handleUnmatch = async (id: string) => {
+    try {
+      await unmatchOrder(id);
+      message.success(t("admin.unmatchSuccess"));
+      loadOrders();
+    } catch {
+      message.error(t("admin.unmatchFailed"));
+    }
+  };
+
+  const columns: ColumnsType<Order> = [
+    { title: t("admin.orderID"), dataIndex: "id", key: "id", render: (id: string) => id.slice(0, 8) },
+    { title: t("admin.buyer"), key: "buyer", render: (_, r) => r.buyer?.name || "-" },
+    { title: t("admin.seller"), key: "seller", render: (_, r) => r.seller?.name || "-" },
+    { title: t("admin.product"), key: "product", render: (_, r) => r.buyIntent?.product || "-" },
+    { title: t("common.status"), dataIndex: "status", key: "status", render: (s: string) => <Tag color={statusColor[s]}>{t(`status.${s}`)}</Tag> },
+    { title: t("common.created"), dataIndex: "createdAt", key: "createdAt", render: (d: string) => new Date(d).toLocaleDateString() },
+    { title: t("common.actions"), key: "actions", render: (_, r) => (
+      r.status !== "COMPLETED" && r.status !== "CANCELLED" ? (
+        <Popconfirm title={t("admin.unmatchConfirm")} onConfirm={(e) => { e?.stopPropagation(); handleUnmatch(r.id); }} onCancel={(e) => e?.stopPropagation()} okText={t("common.confirm")} cancelText={t("common.cancel")}>
+          <Button danger size="small" onClick={(e) => e.stopPropagation()}>{t("admin.unmatch")}</Button>
+        </Popconfirm>
+      ) : null
+    )},
+  ];
+
+  return (
+    <div>
+      <Title level={2}>{t("admin.ordersTitle")}</Title>
+      <Table columns={columns} dataSource={orders} rowKey="id" loading={loading} onRow={(r) => ({ onClick: () => navigate(`/admin/orders/${r.id}`), style: { cursor: "pointer" } })} />
+    </div>
+  );
+}

@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  BUYER
+  SELLER
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum InviteStatus {
+  PENDING
+  USED
+  EXPIRED
+}
+
+enum IntentStatus {
+  PENDING
+  MATCHED
+  CANCELLED
+}
+
+enum OrderStatus {
+  MATCHED
+  IN_PROGRESS
+  MEETING_SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  AGREED
+  DISPUTED
+}
+
+model User {
+  id                  String     @id @default(uuid())
+  email               String     @unique
+  passwordHash        String
+  name                String
+  role                Role
+  companyName         String?
+  operationLocation   String?
+  businessSector      String?
+  companyWebsite      String?
+  invitedById         String?
+  invitedBy           User?      @relation("UserInvites", fields: [invitedById], references: [id])
+  invitees            User[]     @relation("UserInvites")
+  emailVerified                Boolean    @default(false)
+  verificationToken            String?    @unique
+  verificationTokenExpiresAt   DateTime?
+  resetToken                   String?    @unique
+  resetTokenExpiresAt          DateTime?
+  status              UserStatus @default(ACTIVE)
+  languagePreference  String     @default("en")
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  createdInvites      Invite[]   @relation("InviteCreator")
+  usedInvite          Invite?    @relation("InviteUser")
+
+  buyIntents          BuyIntent[]
+  sellIntents         SellIntent[]
+  buyerOrders         Order[]    @relation("BuyerOrders")
+  sellerOrders        Order[]    @relation("SellerOrders")
+  checklistUpdates    Checklist[]
+  sentMessages        Message[]  @relation("SentMessages")
+  receivedMessages    Message[]  @relation("ReceivedMessages")
+
+  @@index([email])
+}
+
+model Invite {
+  id          String       @id @default(uuid())
+  code        String       @unique
+  role        Role
+  createdById String
+  createdBy   User         @relation("InviteCreator", fields: [createdById], references: [id])
+  expiresAt   DateTime
+  usedById    String?      @unique
+  usedBy      User?        @relation("InviteUser", fields: [usedById], references: [id])
+  status      InviteStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+
+  @@index([code])
+}
+
+model BuyIntent {
+  id                   String       @id @default(uuid())
+  buyerId              String
+  buyer                User         @relation(fields: [buyerId], references: [id])
+  product              String
+  quantity             String
+  budgetRange          String
+  deliveryRequirements String?
+  notes                String?
+  status               IntentStatus @default(PENDING)
+  createdAt            DateTime     @default(now())
+
+  orders               Order[]
+}
+
+model SellIntent {
+  id                 String       @id @default(uuid())
+  sellerId           String
+  seller             User         @relation(fields: [sellerId], references: [id])
+  product            String
+  capacity           String
+  priceRange         String
+  shippingCapability String?
+  notes              String?
+  status             IntentStatus @default(PENDING)
+  createdAt          DateTime     @default(now())
+
+  orders             Order[]
+}
+
+model Order {
+  id            String      @id @default(uuid())
+  buyIntentId   String
+  buyIntent     BuyIntent   @relation(fields: [buyIntentId], references: [id])
+  sellIntentId  String
+  sellIntent    SellIntent  @relation(fields: [sellIntentId], references: [id])
+  buyerId       String
+  buyer         User        @relation("BuyerOrders", fields: [buyerId], references: [id])
+  sellerId      String
+  seller        User        @relation("SellerOrders", fields: [sellerId], references: [id])
+  status        OrderStatus @default(MATCHED)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  checklist     Checklist?
+  messages      Message[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+}
+
+model Checklist {
+  id                String        @id @default(uuid())
+  orderId           String        @unique
+  order             Order         @relation(fields: [orderId], references: [id])
+  paymentMethod     String?
+  paymentStatus     PaymentStatus @default(PENDING)
+  shippingPayment   String?
+  shippingStatus    PaymentStatus @default(PENDING)
+  companyInfoBuyer  String?
+  companyInfoSeller String?
+  risksChallenges   String?
+  adminNotes        String?
+  updatedAt         DateTime      @updatedAt
+  updatedById       String?
+  updatedBy         User?         @relation(fields: [updatedById], references: [id])
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  senderId    String
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  recipientId String
+  recipient   User     @relation("ReceivedMessages", fields: [recipientId], references: [id])
+  orderId     String?
+  order       Order?   @relation(fields: [orderId], references: [id])
+  content     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([recipientId])
+}
