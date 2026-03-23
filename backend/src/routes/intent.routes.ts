@@ -6,9 +6,11 @@ import {
   createBuyIntent,
   listBuyIntents,
   getBuyIntent,
+  deleteBuyIntent,
   createSellIntent,
   listSellIntents,
   getSellIntent,
+  deleteSellIntent,
 } from "../services/intent.service";
 
 const router = Router();
@@ -93,6 +95,24 @@ router.get("/buy/:id", authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
+// DELETE /buy/:id — buyer (own only) or admin
+router.delete("/buy/:id", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const role = req.user!.role;
+    if (role !== "BUYER" && role !== "ADMIN") {
+      res.status(403).json({ success: false, error: "Insufficient permissions" });
+      return;
+    }
+
+    const result = await deleteBuyIntent(req.params.id as string, req.user!.userId, role);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to delete buy intent";
+    const status = message === "Access denied" ? 403 : message === "Buy intent not found" ? 404 : 400;
+    res.status(status).json({ success: false, error: message });
+  }
+});
+
 // --- Sell Intent routes ---
 
 // POST /sell — seller only
@@ -150,6 +170,24 @@ router.get("/sell/:id", authMiddleware, async (req: Request, res: Response) => {
     res.json({ success: true, data: intent });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to get sell intent";
+    const status = message === "Access denied" ? 403 : message === "Sell intent not found" ? 404 : 400;
+    res.status(status).json({ success: false, error: message });
+  }
+});
+
+// DELETE /sell/:id — seller (own only) or admin
+router.delete("/sell/:id", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const role = req.user!.role;
+    if (role !== "SELLER" && role !== "ADMIN") {
+      res.status(403).json({ success: false, error: "Insufficient permissions" });
+      return;
+    }
+
+    const result = await deleteSellIntent(req.params.id as string, req.user!.userId, role);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to delete sell intent";
     const status = message === "Access denied" ? 403 : message === "Sell intent not found" ? 404 : 400;
     res.status(status).json({ success: false, error: message });
   }

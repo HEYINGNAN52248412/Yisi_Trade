@@ -114,7 +114,9 @@
     "orders": "Orders",
     "messages": "Messages",
     "myIntents": "My Intents",
-    "myOrders": "My Orders"
+    "myOrders": "My Orders",
+    "settings": "Settings",
+    "backToHome": "Back to Home"
   },
   "admin": {
     "dashboardTitle": "Dashboard",
@@ -263,5 +265,69 @@
     "noMessages": "No messages yet",
     "sent": "Message sent",
     "sendFailed": "Failed to send message"
+  },
+  "settings": {
+    "title": "Settings",
+    "profile": "Profile",
+    "editProfile": "Edit Profile",
+    "saveChanges": "Save Changes",
+    "cancelEdit": "Cancel",
+    "profileUpdated": "Profile updated",
+    "profileUpdateFailed": "Failed to update profile",
+    "resetPasswordFromSettings": "A password reset link will be sent to your email.",
+    "resetPasswordSent": "Password reset email sent. Check your inbox.",
+    "resetPasswordFailed": "Failed to send password reset email",
+    "accountInfo": "Account Info",
+    "memberSince": "Member Since",
+    "emailVerified": "Email Verified",
+    "emailNotVerified": "Email Not Verified",
+    "dangerZone": "Danger Zone",
+    "dangerZoneDescription": "This action is permanent and cannot be undone."
+  },
+  "deleteAccount": {
+    "title": "Delete Account",
+    "warning": "This action is permanent and cannot be undone. All your data will be deleted.",
+    "enterPassword": "Enter your password to confirm",
+    "confirmButton": "Delete My Account",
+    "accountDeleted": "Account deleted",
+    "failed": "Failed to delete account",
+    "cannotDeleteActiveOrders": "Cannot delete account with active orders. Please contact admin."
+  },
+  "deleteIntent": {
+    "title": "Delete Intent",
+    "confirm": "Delete this intent? This cannot be undone.",
+    "deleted": "Intent deleted",
+    "failed": "Failed to delete intent",
+    "cannotDeleteMatched": "This intent is matched to an order. Unmatch the order first.",
+    "contactAdminToUnmatch": "Matched — contact admin to unmatch"
+  },
+  "deleteOrder": {
+    "title": "Delete Order",
+    "confirmMatched": "Delete this order? Both intents will return to pending.",
+    "confirmForce": "This order is in progress. Force delete?",
+    "confirmHistorical": "Delete this completed/cancelled order? This removes the historical record.",
+    "deleted": "Order deleted",
+    "failed": "Failed to delete order",
+    "inProgressWarning": "Order is in progress. Set force: true to delete."
+  },
+  "adminDeleteUser": {
+    "title": "Delete User",
+    "confirm": "Delete user {{name}} ({{email}})? This will remove all their data.",
+    "forceDelete": "Force delete (unmatch active orders)",
+    "forceDeleteWarning": "This will unmatch all active orders regardless of status.",
+    "userDeleted": "User deleted",
+    "failed": "Failed to delete user"
+  },
+  "landing": {
+    "title": "Your trusted partner in international trade",
+    "subtitle": "We connect verified buyers and sellers through a secure, managed trading platform.",
+    "login": "Log In",
+    "secureTrading": "Secure Trading",
+    "secureTradingDesc": "All transactions are managed through our verified intermediary process.",
+    "globalNetwork": "Global Network",
+    "globalNetworkDesc": "Connect with trusted partners across international markets.",
+    "infoProtection": "Information Protection",
+    "infoProtectionDesc": "Your business data is strictly confidential and protected.",
+    "copyright": "\u00a9 2026 Yisi Trade. All rights reserved."
   }
 }

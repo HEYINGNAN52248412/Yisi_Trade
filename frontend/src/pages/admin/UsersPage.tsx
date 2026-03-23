@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Table, Button, Tag, Space, Modal, Drawer, Form, Input, Select, DatePicker, Typography, message } from "antd";
+import { Table, Button, Tag, Space, Modal, Drawer, Form, Input, Select, DatePicker, Typography, Checkbox, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { PlusOutlined, LinkOutlined } from "@ant-design/icons";
+import { PlusOutlined, LinkOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { getUsers, createUser, updateUser } from "../../api/users";
+import { getUsers, createUser, updateUser, adminDeleteUser } from "../../api/users";
 import { createInvite } from "../../api/invites";
 import type { User } from "../../types";
 
@@ -18,6 +18,10 @@ export default function AdminUsersPage() {
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [forceDelete, setForceDelete] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [createForm] = Form.useForm();
   const [inviteForm] = Form.useForm();
   const [editForm] = Form.useForm();
@@ -41,6 +45,32 @@ export default function AdminUsersPage() {
     catch { message.error(t("admin.userUpdateFailed")); }
   };
 
+  const openDeleteModal = (user: User, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDeleteTarget(user);
+    setForceDelete(false);
+    setDeleteModalOpen(true);
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteTarget) return;
+    setDeleteLoading(true);
+    try {
+      await adminDeleteUser(deleteTarget.id, { confirm: true, force: forceDelete });
+      message.success(t("adminDeleteUser.userDeleted"));
+      setDeleteModalOpen(false);
+      setDeleteTarget(null);
+      loadUsers();
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+        t("adminDeleteUser.failed");
+      message.error(msg);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   const openDrawer = (user: User) => {
     setSelectedUser(user);
     editForm.setFieldsValue({ name: user.name, companyName: user.companyName || "", operationLocation: user.operationLocation || "", businessSector: user.businessSector || "", companyWebsite: user.companyWebsite || "", status: user.status });
@@ -55,6 +85,13 @@ export default function AdminUsersPage() {
     { title: t("common.status"), dataIndex: "status", key: "status", render: (s: string) => <Tag color={s === "ACTIVE" ? "green" : "red"}>{t(`status.${s}`)}</Tag> },
     { title: t("admin.invitedBy"), dataIndex: "invitedBy", key: "invitedBy", render: (v: User["invitedBy"]) => v?.name || "-" },
     { title: t("common.created"), dataIndex: "createdAt", key: "createdAt", render: (d: string) => new Date(d).toLocaleDateString() },
+    {
+      title: t("common.actions"), key: "actions", render: (_: unknown, record: User) => (
+        <Button danger size="small" icon={<DeleteOutlined />} onClick={(e) => openDeleteModal(record, e)}>
+          {t("common.delete")}
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -103,6 +140,24 @@ export default function AdminUsersPage() {
           <Form.Item name="status" label={t("common.status")}><Select options={[{ value: "ACTIVE", label: t("status.ACTIVE") }, { value: "DISABLED", label: t("status.DISABLED") }]} /></Form.Item>
         </Form>
       </Drawer>
+
+      <Modal
+        title={t("adminDeleteUser.title")}
+        open={deleteModalOpen}
+        onCancel={() => { setDeleteModalOpen(false); setDeleteTarget(null); }}
+        onOk={handleDeleteUser}
+        okText={t("common.delete")}
+        okButtonProps={{ danger: true, loading: deleteLoading }}
+        cancelText={t("common.cancel")}
+      >
+        <p>{t("adminDeleteUser.confirm", { name: deleteTarget?.name || "", email: deleteTarget?.email || "" })}</p>
+        <Checkbox checked={forceDelete} onChange={(e) => setForceDelete(e.target.checked)}>
+          {t("adminDeleteUser.forceDelete")}
+        </Checkbox>
+        {forceDelete && (
+          <p style={{ color: "#ff4d4f", marginTop: 8 }}>{t("adminDeleteUser.forceDeleteWarning")}</p>
+        )}
+      </Modal>
     </div>
   );
 }

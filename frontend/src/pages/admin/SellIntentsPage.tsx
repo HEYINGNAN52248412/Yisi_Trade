@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Table, Tag, Drawer, Descriptions, Typography } from "antd";
+import { Table, Tag, Drawer, Descriptions, Typography, Button, Popconfirm, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useTranslation } from "react-i18next";
-import { getSellIntents } from "../../api/intents";
+import { getSellIntents, deleteSellIntent } from "../../api/intents";
 import type { SellIntent } from "../../types";
 
 const { Title } = Typography;
@@ -13,7 +13,14 @@ export default function AdminSellIntentsPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<SellIntent | null>(null);
 
-  useEffect(() => { getSellIntents().then(setIntents).finally(() => setLoading(false)); }, []);
+  const load = () => { setLoading(true); getSellIntents().then(setIntents).finally(() => setLoading(false)); };
+  useEffect(() => { load(); }, []);
+
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try { await deleteSellIntent(id); message.success(t("deleteIntent.deleted")); load(); }
+    catch { message.error(t("deleteIntent.failed")); }
+  };
 
   const columns: ColumnsType<SellIntent> = [
     { title: t("admin.seller"), key: "seller", render: (_, r) => r.seller?.name || "-" },
@@ -22,6 +29,15 @@ export default function AdminSellIntentsPage() {
     { title: t("seller.priceRange"), dataIndex: "priceRange", key: "priceRange" },
     { title: t("common.status"), dataIndex: "status", key: "status", render: (s: string) => <Tag color={s === "PENDING" ? "blue" : s === "MATCHED" ? "green" : "red"}>{t(`status.${s}`)}</Tag> },
     { title: t("common.date"), dataIndex: "createdAt", key: "createdAt", render: (d: string) => new Date(d).toLocaleDateString() },
+    { title: t("common.actions"), key: "actions", render: (_: unknown, r: SellIntent) => (
+      r.status === "PENDING" ? (
+        <Popconfirm title={t("deleteIntent.confirm")} onConfirm={(e) => { e?.stopPropagation(); handleDelete(r.id, e as unknown as React.MouseEvent); }} onCancel={(e) => e?.stopPropagation()} okText={t("common.confirm")} cancelText={t("common.cancel")}>
+          <Button danger size="small" onClick={(e) => e.stopPropagation()}>{t("common.delete")}</Button>
+        </Popconfirm>
+      ) : (
+        <Tag color="green">{t("status.MATCHED")}</Tag>
+      )
+    )},
   ];
 
   return (

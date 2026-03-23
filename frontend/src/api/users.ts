@@ -35,3 +35,11 @@ export async function updateUser(
   const res = await client.patch(`/admin/users/${id}`, data);
   return res.data.data;
 }
+
+export async function adminDeleteUser(
+  id: string,
+  options: { confirm: true; force?: boolean }
+): Promise<{ message: string }> {
+  const res = await client.post(`/admin/users/${id}/delete`, options);
+  return res.data.data;
+}

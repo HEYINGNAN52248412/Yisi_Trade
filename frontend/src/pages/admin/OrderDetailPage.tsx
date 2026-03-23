@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
-import { Spin, Descriptions, Select, Form, Input, Button, Card, Tabs, List, Typography, message, Space, Tag, Popconfirm } from "antd";
+import { Spin, Descriptions, Select, Form, Input, Button, Card, Tabs, List, Typography, message, Space, Tag, Popconfirm, Modal } from "antd";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeftOutlined, SendOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { getOrder, updateOrderStatus, updateChecklist, unmatchOrder } from "../../api/orders";
+import { getOrder, updateOrderStatus, updateChecklist, unmatchOrder, deleteOrderApi } from "../../api/orders";
 import { sendMessage } from "../../api/messages";
 import type { Order, MessageItem } from "../../types";
 
@@ -74,6 +74,35 @@ export default function AdminOrderDetailPage() {
     }
   };
 
+  const handleDeleteOrder = async (force?: boolean) => {
+    if (!id) return;
+    try {
+      await deleteOrderApi(id, { confirm: true, force });
+      message.success(t("deleteOrder.deleted"));
+      navigate("/admin/orders");
+    } catch {
+      message.error(t("deleteOrder.failed"));
+    }
+  };
+
+  const confirmDeleteOrder = () => {
+    if (!order) return;
+    const isActive = order.status === "IN_PROGRESS" || order.status === "MEETING_SCHEDULED";
+    if (isActive) {
+      Modal.confirm({
+        title: t("deleteOrder.title"),
+        content: t("deleteOrder.confirmForce"),
+        okText: t("common.confirm"),
+        okButtonProps: { danger: true },
+        cancelText: t("common.cancel"),
+        onOk: () => handleDeleteOrder(true),
+      });
+    } else {
+      // MATCHED/COMPLETED/CANCELLED — handled via Popconfirm in JSX
+      handleDeleteOrder();
+    }
+  };
+
   if (loading) return <div style={{ textAlign: "center", padding: 64 }}><Spin size="large" /></div>;
   if (!order) return <div>{t("admin.orderNotFound")}</div>;
 
@@ -106,6 +135,18 @@ export default function AdminOrderDetailPage() {
         {order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
           <Popconfirm title={t("admin.unmatchConfirm")} onConfirm={handleUnmatch} okText={t("common.confirm")} cancelText={t("common.cancel")}>
             <Button danger>{t("admin.unmatchOrder")}</Button>
+          </Popconfirm>
+        )}
+        {(order.status === "IN_PROGRESS" || order.status === "MEETING_SCHEDULED") ? (
+          <Button danger onClick={confirmDeleteOrder}>{t("deleteOrder.title")}</Button>
+        ) : (
+          <Popconfirm
+            title={order.status === "MATCHED" ? t("deleteOrder.confirmMatched") : t("deleteOrder.confirmHistorical")}
+            onConfirm={() => handleDeleteOrder()}
+            okText={t("common.confirm")}
+            cancelText={t("common.cancel")}
+          >
+            <Button danger>{t("deleteOrder.title")}</Button>
           </Popconfirm>
         )}
       </Space>

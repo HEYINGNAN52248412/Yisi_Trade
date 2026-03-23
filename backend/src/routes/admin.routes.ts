@@ -2,8 +2,8 @@ import { Router, Request, Response } from "express";
 import { z } from "zod";
 import { authMiddleware } from "../middleware/auth";
 import { requireRole } from "../middleware/role";
-import { createUser, listUsers, updateUser } from "../services/user.service";
-import { matchOrder, updateOrderStatus, updateChecklist, unmatchOrder } from "../services/order.service";
+import { createUser, listUsers, updateUser, adminDeleteUser } from "../services/user.service";
+import { matchOrder, updateOrderStatus, updateChecklist, unmatchOrder, deleteOrder } from "../services/order.service";
 import { getPairingBoardData } from "../services/admin.service";
 
 const router = Router();
@@ -162,6 +162,33 @@ router.post("/orders/:id/unmatch", async (req: Request, res: Response) => {
   }
 });
 
+// DELETE /orders/:id — delete order
+const deleteOrderSchema = z.object({
+  confirm: z.literal(true, { errorMap: () => ({ message: "Confirmation required" }) }),
+  force: z.boolean().optional(),
+});
+
+router.delete("/orders/:id", async (req: Request, res: Response) => {
+  try {
+    const parsed = deleteOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const result = await deleteOrder(req.params.id as string, {
+      force: parsed.data.force,
+    });
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to delete order";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
 // PATCH /orders/:id/checklist — update checklist
 router.patch("/orders/:id/checklist", async (req: Request, res: Response) => {
   try {
@@ -182,6 +209,33 @@ router.patch("/orders/:id/checklist", async (req: Request, res: Response) => {
     res.json({ success: true, data: checklist });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to update checklist";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// POST /:id/delete — delete user with cascade
+const deleteUserSchema = z.object({
+  confirm: z.literal(true, { errorMap: () => ({ message: "Confirmation required" }) }),
+  force: z.boolean().optional(),
+});
+
+router.post("/:id/delete", async (req: Request, res: Response) => {
+  try {
+    const parsed = deleteUserSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const result = await adminDeleteUser(req.params.id as string, {
+      force: parsed.data.force,
+    });
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to delete user";
     res.status(400).json({ success: false, error: message });
   }
 });

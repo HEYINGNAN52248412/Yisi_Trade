@@ -19,6 +19,9 @@ frontend/.env.production
 !backend/.env.example
 !frontend/.env.production.example
 .claude
+docker-compose.override.yml
+CLAUDE.md
+
 
 # Database
 pgdata/

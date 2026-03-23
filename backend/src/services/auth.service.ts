@@ -135,13 +135,63 @@ export async function loginUser(email: string, password: string) {
 }
 
 export async function getProfile(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      companyName: true,
+      operationLocation: true,
+      businessSector: true,
+      companyWebsite: true,
+      emailVerified: true,
+      status: true,
+      languagePreference: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
 
   if (!user) {
     throw new Error("User not found");
   }
 
-  return stripPasswordHash(user as unknown as Record<string, unknown>);
+  return user;
+}
+
+export async function updateProfile(
+  userId: string,
+  data: {
+    name?: string;
+    companyName?: string;
+    operationLocation?: string;
+    businessSector?: string;
+    companyWebsite?: string;
+  }
+) {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      companyName: true,
+      operationLocation: true,
+      businessSector: true,
+      companyWebsite: true,
+      emailVerified: true,
+      status: true,
+      languagePreference: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  return user;
 }
 
 export async function updateLanguagePreference(userId: string, languagePreference: string) {

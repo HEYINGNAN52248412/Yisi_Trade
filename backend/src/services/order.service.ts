@@ -251,6 +251,45 @@ export async function unmatchOrder(id: string) {
   });
 }
 
+export async function deleteOrder(id: string, options: { force?: boolean } = {}) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id },
+      include: { checklist: true },
+    });
+    if (!order) throw new Error("Order not found");
+
+    const isActive = order.status === "IN_PROGRESS" || order.status === "MEETING_SCHEDULED";
+    if (isActive && !options.force) {
+      throw new Error("Order is in progress. Set force: true to delete.");
+    }
+
+    const revertIntents =
+      order.status !== "COMPLETED" && order.status !== "CANCELLED";
+
+    if (order.checklist) {
+      await tx.checklist.delete({ where: { orderId: id } });
+    }
+
+    await tx.message.deleteMany({ where: { orderId: id } });
+
+    await tx.order.delete({ where: { id } });
+
+    if (revertIntents) {
+      await tx.buyIntent.update({
+        where: { id: order.buyIntentId },
+        data: { status: "PENDING" },
+      });
+      await tx.sellIntent.update({
+        where: { id: order.sellIntentId },
+        data: { status: "PENDING" },
+      });
+    }
+
+    return { message: "Order deleted successfully" };
+  });
+}
+
 export async function getChecklist(orderId: string, userId: string, role: string) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },

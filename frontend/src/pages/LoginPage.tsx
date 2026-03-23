@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../stores/authStore";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import { LeftOutlined } from "@ant-design/icons";
 
 const { Title } = Typography;
 
@@ -32,7 +33,10 @@ export default function LoginPage() {
   return (
     <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#f0f2f5" }}>
       <Card style={{ width: 400 }}>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <Link to="/" style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <LeftOutlined style={{ fontSize: 11 }} />{t("sidebar.backToHome")}
+          </Link>
           <LanguageSwitcher />
         </div>
         <Title level={3} style={{ textAlign: "center" }}>{t("auth.loginTitle")}</Title>

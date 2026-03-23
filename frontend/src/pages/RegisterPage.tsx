@@ -1,8 +1,9 @@
 import { Form, Input, Button, Card, Typography, message } from "antd";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../stores/authStore";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import { LeftOutlined } from "@ant-design/icons";
 
 const { Title } = Typography;
 
@@ -38,7 +39,10 @@ export default function RegisterPage() {
   return (
     <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#f0f2f5" }}>
       <Card style={{ width: 480 }}>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <Link to="/" style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <LeftOutlined style={{ fontSize: 11 }} />{t("sidebar.backToHome")}
+          </Link>
           <LanguageSwitcher />
         </div>
         <Title level={3} style={{ textAlign: "center" }}>{t("auth.registerTitle")}</Title>

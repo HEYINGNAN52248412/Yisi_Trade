@@ -55,3 +55,11 @@ export async function getPairingBoard(): Promise<PairingBoardData> {
   const res = await client.get("/admin/users/pairing-board");
   return res.data.data;
 }
+
+export async function deleteOrderApi(
+  id: string,
+  options: { confirm: true; force?: boolean }
+): Promise<{ message: string }> {
+  const res = await client.delete(`/admin/users/orders/${id}`, { data: options });
+  return res.data.data;
+}

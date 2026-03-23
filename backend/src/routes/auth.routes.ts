@@ -4,12 +4,14 @@ import {
   registerUser,
   loginUser,
   getProfile,
+  updateProfile,
   updateLanguagePreference,
   verifyEmail,
   resendVerification,
   forgotPassword,
   resetPassword,
 } from "../services/auth.service";
+import { deleteAccountWithPassword } from "../services/user.service";
 import { authMiddleware } from "../middleware/auth";
 
 const router = Router();
@@ -104,6 +106,45 @@ router.patch("/me", authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
+// GET /profile — get full user profile
+router.get("/profile", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const user = await getProfile(req.user!.userId);
+    res.json({ success: true, data: user });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to get profile";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// PATCH /profile — update user profile
+const updateProfileSchema = z.object({
+  name: z.string().min(1, "Name is required").optional(),
+  companyName: z.string().optional(),
+  operationLocation: z.string().optional(),
+  businessSector: z.string().optional(),
+  companyWebsite: z.string().optional(),
+});
+
+router.patch("/profile", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const parsed = updateProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const user = await updateProfile(req.user!.userId, parsed.data);
+    res.json({ success: true, data: user });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to update profile";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
 // Verify email
 const verifyEmailSchema = z.object({
   token: z.string().min(1, "Token is required"),
@@ -184,6 +225,30 @@ router.post("/reset-password", async (req: Request, res: Response) => {
     res.json({ success: true, data: { message: "Password reset successfully" } });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Password reset failed";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// Delete account (self-deletion)
+const deleteAccountSchema = z.object({
+  confirmPassword: z.string().min(1, "Password is required"),
+});
+
+router.post("/delete-account", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const parsed = deleteAccountSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const result = await deleteAccountWithPassword(req.user!.userId, parsed.data.confirmPassword);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to delete account";
     res.status(400).json({ success: false, error: message });
   }
 });

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Table, Button, Tag, Modal, Form, Input, Typography, message, Tooltip } from "antd";
+import { Table, Button, Tag, Modal, Form, Input, Typography, message, Tooltip, Popconfirm } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { getSellIntents, createSellIntent } from "../../api/intents";
+import { getSellIntents, createSellIntent, deleteSellIntent } from "../../api/intents";
 import { useAuthStore } from "../../stores/authStore";
 import type { SellIntent } from "../../types";
 
@@ -26,12 +26,26 @@ export default function SellerIntentsPage() {
     catch { message.error(t("seller.intentSubmitFailed")); }
   };
 
+  const handleDelete = async (id: string) => {
+    try { await deleteSellIntent(id); message.success(t("deleteIntent.deleted")); load(); }
+    catch { message.error(t("deleteIntent.failed")); }
+  };
+
   const columns: ColumnsType<SellIntent> = [
     { title: t("admin.product"), dataIndex: "product", key: "product" },
     { title: t("seller.capacity"), dataIndex: "capacity", key: "capacity" },
     { title: t("seller.priceRange"), dataIndex: "priceRange", key: "priceRange" },
     { title: t("common.status"), dataIndex: "status", key: "status", render: (s: string) => <Tag color={s === "PENDING" ? "blue" : s === "MATCHED" ? "green" : "red"}>{t(`status.${s}`)}</Tag> },
     { title: t("common.date"), dataIndex: "createdAt", key: "createdAt", render: (d: string) => new Date(d).toLocaleDateString() },
+    { title: t("common.actions"), key: "actions", render: (_: unknown, r: SellIntent) => (
+      r.status === "PENDING" ? (
+        <Popconfirm title={t("deleteIntent.confirm")} onConfirm={() => handleDelete(r.id)} okText={t("common.confirm")} cancelText={t("common.cancel")}>
+          <Button danger size="small">{t("common.delete")}</Button>
+        </Popconfirm>
+      ) : (
+        <Tooltip title={t("deleteIntent.contactAdminToUnmatch")}><Tag color="green">{t("status.MATCHED")}</Tag></Tooltip>
+      )
+    )},
   ];
 
   return (

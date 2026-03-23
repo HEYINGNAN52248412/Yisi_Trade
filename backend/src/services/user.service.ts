@@ -1,5 +1,5 @@
 import prisma from "../utils/prisma";
-import { hashPassword, stripPasswordHash } from "./auth.service";
+import { hashPassword, stripPasswordHash, comparePassword } from "./auth.service";
 import { Role } from "@prisma/client";
 
 export async function createUser(data: {
@@ -66,4 +66,123 @@ export async function updateUser(id: string, data: {
     },
   });
   return user;
+}
+
+export async function deleteUserCascade(
+  userId: string,
+  options: { force?: boolean } = {}
+) {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error("User not found");
+
+    // Find all orders involving this user
+    const orders = await tx.order.findMany({
+      where: { OR: [{ buyerId: userId }, { sellerId: userId }] },
+      include: {
+        checklist: true,
+        buyIntent: { select: { id: true, product: true } },
+        sellIntent: { select: { id: true, product: true } },
+      },
+    });
+
+    // Check for IN_PROGRESS or MEETING_SCHEDULED orders
+    const blockingOrders = orders.filter(
+      (o) => o.status === "IN_PROGRESS" || o.status === "MEETING_SCHEDULED"
+    );
+
+    if (blockingOrders.length > 0 && !options.force) {
+      const orderList = blockingOrders
+        .map((o) => `${o.id.substring(0, 8)} (${o.status})`)
+        .join(", ");
+      throw new Error(
+        `Cannot delete: user has ${blockingOrders.length} active order(s) [${orderList}]. Admin must handle these first.`
+      );
+    }
+
+    const orderIds = orders.map((o) => o.id);
+
+    // Delete all messages for orders being deleted (includes messages between other parties about these orders)
+    if (orderIds.length > 0) {
+      await tx.message.deleteMany({ where: { orderId: { in: orderIds } } });
+    }
+
+    // Delete checklists for these orders
+    if (orderIds.length > 0) {
+      await tx.checklist.deleteMany({ where: { orderId: { in: orderIds } } });
+    }
+
+    // Revert the other user's intent to PENDING for active orders
+    for (const order of orders) {
+      if (order.status === "COMPLETED") continue;
+      if (order.buyerId === userId) {
+        await tx.sellIntent.update({
+          where: { id: order.sellIntentId },
+          data: { status: "PENDING" },
+        });
+      } else {
+        await tx.buyIntent.update({
+          where: { id: order.buyIntentId },
+          data: { status: "PENDING" },
+        });
+      }
+    }
+
+    // Delete all orders involving this user
+    if (orderIds.length > 0) {
+      await tx.order.deleteMany({ where: { id: { in: orderIds } } });
+    }
+
+    // Delete remaining messages where user is sender or recipient
+    await tx.message.deleteMany({
+      where: { OR: [{ senderId: userId }, { recipientId: userId }] },
+    });
+
+    // Delete all buy/sell intents
+    await tx.buyIntent.deleteMany({ where: { buyerId: userId } });
+    await tx.sellIntent.deleteMany({ where: { sellerId: userId } });
+
+    // Null out updatedById on checklists this user updated (other orders)
+    await tx.checklist.updateMany({
+      where: { updatedById: userId },
+      data: { updatedById: null },
+    });
+
+    // Delete invites created by this user
+    await tx.invite.deleteMany({ where: { createdById: userId } });
+
+    // Null out usedById on invite used by this user
+    await tx.invite.updateMany({
+      where: { usedById: userId },
+      data: { usedById: null },
+    });
+
+    // Null out invitedById on users invited by this user
+    await tx.user.updateMany({
+      where: { invitedById: userId },
+      data: { invitedById: null },
+    });
+
+    // Delete the user
+    await tx.user.delete({ where: { id: userId } });
+
+    return { message: "User deleted successfully" };
+  });
+}
+
+export async function deleteAccountWithPassword(userId: string, confirmPassword: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new Error("User not found");
+
+  const valid = await comparePassword(confirmPassword, user.passwordHash);
+  if (!valid) throw new Error("Incorrect password");
+
+  return deleteUserCascade(userId, { force: false });
+}
+
+export async function adminDeleteUser(
+  targetUserId: string,
+  options: { force?: boolean } = {}
+) {
+  return deleteUserCascade(targetUserId, options);
 }

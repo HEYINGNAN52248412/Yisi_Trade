@@ -189,6 +189,52 @@ program
     }
   });
 
+// user:delete
+program
+  .command("user:delete")
+  .description("Delete a user and all their data")
+  .argument("<email>", "User email")
+  .option("--force", "Force delete even with active orders")
+  .action(async (email: string, opts: { force?: boolean }) => {
+    try {
+      const user = await prisma.user.findUnique({ where: { email } });
+      if (!user) {
+        console.error(`Error: User with email "${email}" not found.`);
+        process.exit(1);
+      }
+
+      const orders = await prisma.order.findMany({
+        where: { OR: [{ buyerId: user.id }, { sellerId: user.id }] },
+        select: { status: true },
+      });
+      const activeOrders = orders.filter(
+        (o) => o.status !== "COMPLETED" && o.status !== "CANCELLED"
+      );
+
+      const intents = await prisma.buyIntent.count({ where: { buyerId: user.id } })
+        + await prisma.sellIntent.count({ where: { sellerId: user.id } });
+
+      console.log(
+        `User: ${user.name}, role: ${user.role}, ${activeOrders.length} active order(s), ${intents} intent(s)`
+      );
+
+      if (activeOrders.length > 0 && !opts.force) {
+        console.error(
+          `Warning: User has ${activeOrders.length} active order(s). Use --force to delete.`
+        );
+        process.exit(1);
+      }
+
+      // Import inline to avoid circular deps at top level
+      const { deleteUserCascade } = await import("./services/user.service");
+      await deleteUserCascade(user.id, { force: !!opts.force });
+
+      console.log(`User deleted: ${email}`);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
 // invite:create
 program
   .command("invite:create")

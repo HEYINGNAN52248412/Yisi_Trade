@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { Spin } from "antd";
 import { useAuthStore } from "./stores/authStore";
 import ProtectedRoute from "./components/ProtectedRoute";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
@@ -29,11 +30,11 @@ import SellerIntentsPage from "./pages/seller/IntentsPage";
 import SellerOrdersPage from "./pages/seller/OrdersPage";
 import SellerOrderDetailPage from "./pages/seller/OrderDetailPage";
 import SellerMessagesPage from "./pages/seller/MessagesPage";
+import SettingsPage from "./pages/shared/SettingsPage";
 
 export default function App() {
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const loading = useAuthStore((s) => s.loading);
-  const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
     checkAuth();
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="orders" element={<AdminOrdersPage />} />
         <Route path="orders/:id" element={<AdminOrderDetailPage />} />
         <Route path="messages" element={<AdminMessagesPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
 
       <Route
@@ -86,6 +88,7 @@ export default function App() {
         <Route path="orders" element={<BuyerOrdersPage />} />
         <Route path="orders/:id" element={<BuyerOrderDetailPage />} />
         <Route path="messages" element={<BuyerMessagesPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
 
       <Route
@@ -101,18 +104,10 @@ export default function App() {
         <Route path="orders" element={<SellerOrdersPage />} />
         <Route path="orders/:id" element={<SellerOrderDetailPage />} />
         <Route path="messages" element={<SellerMessagesPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
 
-      <Route
-        path="/"
-        element={
-          user ? (
-            <Navigate to={`/${user.role.toLowerCase()}`} replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

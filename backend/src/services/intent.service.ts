@@ -1,5 +1,37 @@
 import prisma from "../utils/prisma";
 
+export async function deleteBuyIntent(id: string, userId: string, role: string) {
+  const intent = await prisma.buyIntent.findUnique({ where: { id } });
+  if (!intent) throw new Error("Buy intent not found");
+
+  if (role !== "ADMIN" && intent.buyerId !== userId) {
+    throw new Error("Access denied");
+  }
+
+  if (intent.status === "MATCHED") {
+    throw new Error("This intent is matched to an order. Unmatch the order first.");
+  }
+
+  await prisma.buyIntent.delete({ where: { id } });
+  return { message: "Buy intent deleted" };
+}
+
+export async function deleteSellIntent(id: string, userId: string, role: string) {
+  const intent = await prisma.sellIntent.findUnique({ where: { id } });
+  if (!intent) throw new Error("Sell intent not found");
+
+  if (role !== "ADMIN" && intent.sellerId !== userId) {
+    throw new Error("Access denied");
+  }
+
+  if (intent.status === "MATCHED") {
+    throw new Error("This intent is matched to an order. Unmatch the order first.");
+  }
+
+  await prisma.sellIntent.delete({ where: { id } });
+  return { message: "Sell intent deleted" };
+}
+
 export async function createBuyIntent(
   buyerId: string,
   data: {

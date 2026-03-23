@@ -42,3 +42,13 @@ export async function createSellIntent(data: {
   const res = await client.post("/intents/sell", data);
   return res.data.data;
 }
+
+export async function deleteBuyIntent(id: string): Promise<{ message: string }> {
+  const res = await client.delete(`/intents/buy/${id}`);
+  return res.data.data;
+}
+
+export async function deleteSellIntent(id: string): Promise<{ message: string }> {
+  const res = await client.delete(`/intents/sell/${id}`);
+  return res.data.data;
+}

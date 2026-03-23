@@ -114,7 +114,9 @@
     "orders": "订单管理",
     "messages": "消息",
     "myIntents": "我的意向",
-    "myOrders": "我的订单"
+    "myOrders": "我的订单",
+    "settings": "设置",
+    "backToHome": "返回首页"
   },
   "admin": {
     "dashboardTitle": "仪表板",
@@ -263,5 +265,69 @@
     "noMessages": "暂无消息",
     "sent": "消息已发送",
     "sendFailed": "消息发送失败"
+  },
+  "settings": {
+    "title": "设置",
+    "profile": "个人资料",
+    "editProfile": "编辑资料",
+    "saveChanges": "保存更改",
+    "cancelEdit": "取消",
+    "profileUpdated": "资料已更新",
+    "profileUpdateFailed": "更新资料失败",
+    "resetPasswordFromSettings": "密码重置链接将发送到您的邮箱。",
+    "resetPasswordSent": "密码重置邮件已发送，请检查收件箱。",
+    "resetPasswordFailed": "发送密码重置邮件失败",
+    "accountInfo": "账户信息",
+    "memberSince": "注册时间",
+    "emailVerified": "邮箱已验证",
+    "emailNotVerified": "邮箱未验证",
+    "dangerZone": "危险操作",
+    "dangerZoneDescription": "此操作不可撤销，且无法恢复。"
+  },
+  "deleteAccount": {
+    "title": "删除账户",
+    "warning": "此操作不可撤销，您的所有数据将被永久删除。",
+    "enterPassword": "请输入密码以确认",
+    "confirmButton": "删除我的账户",
+    "accountDeleted": "账户已删除",
+    "failed": "删除账户失败",
+    "cannotDeleteActiveOrders": "存在活跃订单，无法删除账户。请联系管理员。"
+  },
+  "deleteIntent": {
+    "title": "删除意向",
+    "confirm": "删除此意向？此操作不可撤销。",
+    "deleted": "意向已删除",
+    "failed": "删除意向失败",
+    "cannotDeleteMatched": "此意向已匹配订单，请先取消匹配。",
+    "contactAdminToUnmatch": "已匹配 — 联系管理员取消匹配"
+  },
+  "deleteOrder": {
+    "title": "删除订单",
+    "confirmMatched": "删除此订单？买卖双方意向将恢复为待处理。",
+    "confirmForce": "此订单正在进行中。确认强制删除？",
+    "confirmHistorical": "删除此已完成/已取消的订单？历史记录将被移除。",
+    "deleted": "订单已删除",
+    "failed": "删除订单失败",
+    "inProgressWarning": "订单进行中，需要强制删除。"
+  },
+  "adminDeleteUser": {
+    "title": "删除用户",
+    "confirm": "确定删除用户 {{name}} ({{email}})？这将删除该用户的所有数据。",
+    "forceDelete": "强制删除（取消匹配活跃订单）",
+    "forceDeleteWarning": "这将取消匹配所有活跃订单，无论其状态如何。",
+    "userDeleted": "用户已删除",
+    "failed": "删除用户失败"
+  },
+  "landing": {
+    "title": "国际贸易的可信赖伙伴",
+    "subtitle": "我们通过安全、可控的交易平台连接经过验证的买家和卖家。",
+    "login": "登录",
+    "secureTrading": "安全交易",
+    "secureTradingDesc": "所有交易都通过我们验证的中介流程进行管理。",
+    "globalNetwork": "全球网络",
+    "globalNetworkDesc": "与国际市场上的可信合作伙伴建立联系。",
+    "infoProtection": "信息保护",
+    "infoProtectionDesc": "您的商业数据严格保密且受到保护。",
+    "copyright": "\u00a9 2026 一思贸易。保留所有权利。"
   }
 }
