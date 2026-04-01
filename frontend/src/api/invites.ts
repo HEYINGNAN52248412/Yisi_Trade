@@ -1,5 +1,5 @@
 import client from "./client";
-import type { Invite } from "../types";
+import type { Invite, Role } from "../types";
 
 export async function getInvites(): Promise<Invite[]> {
   const res = await client.get("/invites");
@@ -7,8 +7,10 @@ export async function getInvites(): Promise<Invite[]> {
 }
 
 export async function createInvite(data: {
-  role: "BUYER" | "SELLER";
+  role: Role;
   expiresAt?: string;
+  l1ReferrerId?: string | null;
+  l2GroupId?: string | null;
 }): Promise<Invite> {
   const res = await client.post("/invites", data);
   return res.data.data;

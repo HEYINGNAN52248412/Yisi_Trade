@@ -12,9 +12,43 @@ export async function createUser(data: {
   businessSector?: string;
   companyWebsite?: string;
   invitedById: string;
+  l1ReferrerId?: string | null;
+  l2GroupId?: string | null;
 }) {
   const existing = await prisma.user.findUnique({ where: { email: data.email } });
   if (existing) throw new Error("Email already registered");
+
+  // Validation for organizational fields
+  if (data.role === "L1_REFERRER") {
+    if (data.l1ReferrerId || data.l2GroupId) {
+      throw new Error("L1_REFERRER cannot be placed under another L1 or L2");
+    }
+  }
+  if (data.role === "L2_GROUP") {
+    if (data.l2GroupId) {
+      throw new Error("L2_GROUP cannot be placed under another L2");
+    }
+    if (data.l1ReferrerId) {
+      const l1User = await prisma.user.findUnique({ where: { id: data.l1ReferrerId } });
+      if (!l1User || l1User.role !== "L1_REFERRER") {
+        throw new Error("Invalid L1 referrer");
+      }
+    }
+  }
+  if (data.role === "BUYER" || data.role === "SELLER") {
+    if (data.l1ReferrerId) {
+      const l1User = await prisma.user.findUnique({ where: { id: data.l1ReferrerId } });
+      if (!l1User || l1User.role !== "L1_REFERRER") {
+        throw new Error("Invalid L1 referrer");
+      }
+    }
+    if (data.l2GroupId) {
+      const l2User = await prisma.user.findUnique({ where: { id: data.l2GroupId } });
+      if (!l2User || l2User.role !== "L2_GROUP") {
+        throw new Error("Invalid L2 group");
+      }
+    }
+  }
 
   const passwordHash = await hashPassword(data.password);
   const user = await prisma.user.create({
@@ -28,6 +62,8 @@ export async function createUser(data: {
       businessSector: data.businessSector,
       companyWebsite: data.companyWebsite,
       invitedById: data.invitedById,
+      l1ReferrerId: data.l1ReferrerId || null,
+      l2GroupId: data.l2GroupId || null,
     },
   });
   return stripPasswordHash(user as unknown as Record<string, unknown>);
@@ -42,6 +78,8 @@ export async function listUsers(roleFilter?: string) {
       operationLocation: true, businessSector: true, companyWebsite: true,
       status: true, languagePreference: true, createdAt: true, updatedAt: true,
       invitedBy: { select: { id: true, name: true, email: true } },
+      l1Referrer: { select: { id: true, name: true, email: true } },
+      l2Group: { select: { id: true, name: true, email: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -107,6 +145,11 @@ export async function deleteUserCascade(
       await tx.message.deleteMany({ where: { orderId: { in: orderIds } } });
     }
 
+    // Delete trade credits for orders being deleted
+    if (orderIds.length > 0) {
+      await tx.tradeCredit.deleteMany({ where: { orderId: { in: orderIds } } });
+    }
+
     // Delete checklists for these orders
     if (orderIds.length > 0) {
       await tx.checklist.deleteMany({ where: { orderId: { in: orderIds } } });
@@ -162,6 +205,21 @@ export async function deleteUserCascade(
       where: { invitedById: userId },
       data: { invitedById: null },
     });
+
+    // Null out l1ReferrerId on users referencing this user as L1
+    await tx.user.updateMany({
+      where: { l1ReferrerId: userId },
+      data: { l1ReferrerId: null },
+    });
+
+    // Null out l2GroupId on users referencing this user as L2
+    await tx.user.updateMany({
+      where: { l2GroupId: userId },
+      data: { l2GroupId: null },
+    });
+
+    // Delete trade credits for this user
+    await tx.tradeCredit.deleteMany({ where: { userId } });
 
     // Delete the user
     await tx.user.delete({ where: { id: userId } });

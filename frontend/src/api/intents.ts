@@ -52,3 +52,27 @@ export async function deleteSellIntent(id: string): Promise<{ message: string }>
   const res = await client.delete(`/intents/sell/${id}`);
   return res.data.data;
 }
+
+export async function adminCreateBuyIntent(data: {
+  buyerId: string;
+  product: string;
+  quantity: string;
+  budgetRange: string;
+  deliveryRequirements?: string;
+  notes?: string;
+}): Promise<BuyIntent> {
+  const res = await client.post("/admin/users/intents/buy", data);
+  return res.data.data;
+}
+
+export async function adminCreateSellIntent(data: {
+  sellerId: string;
+  product: string;
+  capacity: string;
+  priceRange: string;
+  shippingCapability?: string;
+  notes?: string;
+}): Promise<SellIntent> {
+  const res = await client.post("/admin/users/intents/sell", data);
+  return res.data.data;
+}

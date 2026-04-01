@@ -5,7 +5,7 @@ interface User {
   id: string;
   email: string;
   name: string;
-  role: "ADMIN" | "BUYER" | "SELLER";
+  role: "ADMIN" | "L1_REFERRER" | "L2_GROUP" | "BUYER" | "SELLER";
   companyName?: string;
   operationLocation?: string;
   businessSector?: string;
@@ -36,16 +36,24 @@ interface RegisterData {
   companyWebsite?: string;
 }
 
-type RoleKey = "admin" | "buyer" | "seller";
-const ROLE_KEYS: RoleKey[] = ["admin", "buyer", "seller"];
+type RoleKey = "admin" | "l1_referrer" | "l2_group" | "buyer" | "seller";
+const ROLE_KEYS: RoleKey[] = ["admin", "l1_referrer", "l2_group", "buyer", "seller"];
 
 function getTokenKey(role: RoleKey): string {
   return `yisi_token_${role}`;
 }
 
+const PATH_TO_ROLE: Record<string, RoleKey> = {
+  "/admin": "admin",
+  "/l1": "l1_referrer",
+  "/l2": "l2_group",
+  "/buyer": "buyer",
+  "/seller": "seller",
+};
+
 function getRoleFromPath(path: string): RoleKey | null {
-  for (const role of ROLE_KEYS) {
-    if (path.startsWith(`/${role}`)) return role;
+  for (const [prefix, role] of Object.entries(PATH_TO_ROLE)) {
+    if (path.startsWith(prefix)) return role;
   }
   return null;
 }

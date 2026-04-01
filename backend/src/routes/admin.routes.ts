@@ -4,7 +4,7 @@ import { authMiddleware } from "../middleware/auth";
 import { requireRole } from "../middleware/role";
 import { createUser, listUsers, updateUser, adminDeleteUser } from "../services/user.service";
 import { matchOrder, updateOrderStatus, updateChecklist, unmatchOrder, deleteOrder } from "../services/order.service";
-import { getPairingBoardData } from "../services/admin.service";
+import { getPairingBoardData, adminCreateBuyIntent, adminCreateSellIntent, getHierarchy, batchUpdateHierarchy } from "../services/admin.service";
 
 const router = Router();
 
@@ -17,11 +17,13 @@ const createUserSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   name: z.string().min(1, "Name is required"),
-  role: z.enum(["BUYER", "SELLER"]),
+  role: z.enum(["L1_REFERRER", "L2_GROUP", "BUYER", "SELLER"]),
   companyName: z.string().optional(),
   operationLocation: z.string().optional(),
   businessSector: z.string().optional(),
   companyWebsite: z.string().optional(),
+  l1ReferrerId: z.string().uuid().optional().nullable(),
+  l2GroupId: z.string().uuid().optional().nullable(),
 });
 
 const updateUserSchema = z.object({
@@ -70,6 +72,8 @@ router.post("/", async (req: Request, res: Response) => {
     const user = await createUser({
       ...parsed.data,
       invitedById: req.user!.userId,
+      l1ReferrerId: parsed.data.l1ReferrerId || null,
+      l2GroupId: parsed.data.l2GroupId || null,
     });
 
     res.status(201).json({ success: true, data: user });
@@ -236,6 +240,126 @@ router.post("/:id/delete", async (req: Request, res: Response) => {
     res.json({ success: true, data: result });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to delete user";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// POST /intents/buy — create buy intent on behalf of a buyer
+const createBuyIntentSchema = z.object({
+  buyerId: z.string().uuid("Invalid buyer ID"),
+  product: z.string().min(1, "Product is required"),
+  quantity: z.string().min(1, "Quantity is required"),
+  budgetRange: z.string().min(1, "Budget range is required"),
+  deliveryRequirements: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+router.post("/intents/buy", async (req: Request, res: Response) => {
+  try {
+    const parsed = createBuyIntentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const intent = await adminCreateBuyIntent(parsed.data);
+    res.status(201).json({ success: true, data: intent });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to create buy intent";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// POST /intents/sell — create sell intent on behalf of a seller
+const createSellIntentSchema = z.object({
+  sellerId: z.string().uuid("Invalid seller ID"),
+  product: z.string().min(1, "Product is required"),
+  capacity: z.string().min(1, "Capacity is required"),
+  priceRange: z.string().min(1, "Price range is required"),
+  shippingCapability: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+router.post("/intents/sell", async (req: Request, res: Response) => {
+  try {
+    const parsed = createSellIntentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const intent = await adminCreateSellIntent(parsed.data);
+    res.status(201).json({ success: true, data: intent });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to create sell intent";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// GET /hierarchy — return user hierarchy for tree visualization
+router.get("/hierarchy", async (_req: Request, res: Response) => {
+  try {
+    const data = await getHierarchy();
+    res.json({ success: true, data });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to load hierarchy";
+    res.status(400).json({ success: false, error: message });
+  }
+});
+
+// POST /hierarchy/batch — batch update hierarchy
+const batchChangeSchema = z.array(
+  z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("UPDATE_USER"),
+      userId: z.string().uuid(),
+      fields: z.object({
+        name: z.string().min(1).optional(),
+        companyName: z.string().optional(),
+        operationLocation: z.string().optional(),
+        businessSector: z.string().optional(),
+        companyWebsite: z.string().optional(),
+        status: z.enum(["ACTIVE", "DISABLED"]).optional(),
+      }),
+    }),
+    z.object({
+      type: z.literal("DELETE_USER"),
+      userId: z.string().uuid(),
+    }),
+    z.object({
+      type: z.literal("REASSIGN_L1"),
+      userId: z.string().uuid(),
+      newL1Id: z.string().uuid().nullable(),
+    }),
+    z.object({
+      type: z.literal("REASSIGN_L2"),
+      userId: z.string().uuid(),
+      newL2Id: z.string().uuid().nullable(),
+    }),
+  ])
+);
+
+router.post("/hierarchy/batch", async (req: Request, res: Response) => {
+  try {
+    const parsed = batchChangeSchema.safeParse(req.body.changes);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: parsed.error.errors.map((e) => e.message).join(", "),
+      });
+      return;
+    }
+
+    const result = await batchUpdateHierarchy(parsed.data);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to apply batch changes";
     res.status(400).json({ success: false, error: message });
   }
 });

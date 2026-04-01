@@ -18,7 +18,7 @@ export default function LoginPage() {
       await login(values.email, values.password);
       const user = useAuthStore.getState().user;
       if (user) {
-        const dashboardMap: Record<string, string> = { ADMIN: "/admin", BUYER: "/buyer", SELLER: "/seller" };
+        const dashboardMap: Record<string, string> = { ADMIN: "/admin", L1_REFERRER: "/l1", L2_GROUP: "/l2", BUYER: "/buyer", SELLER: "/seller" };
         navigate(dashboardMap[user.role] || "/login");
       }
     } catch (err: unknown) {

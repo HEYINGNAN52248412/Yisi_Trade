@@ -74,14 +74,14 @@ program
 program
   .command("user:list")
   .description("List all users")
-  .option("--role <role>", "Filter by role (BUYER, SELLER, ADMIN)")
+  .option("--role <role>", "Filter by role (BUYER, SELLER, ADMIN, L1_REFERRER, L2_GROUP)")
   .action(async (opts: { role?: string }) => {
     try {
       const where: Record<string, unknown> = {};
       if (opts.role) {
         const role = opts.role.toUpperCase();
-        if (!["BUYER", "SELLER", "ADMIN"].includes(role)) {
-          console.error(`Error: Invalid role "${opts.role}". Use BUYER, SELLER, or ADMIN.`);
+        if (!["BUYER", "SELLER", "ADMIN", "L1_REFERRER", "L2_GROUP"].includes(role)) {
+          console.error(`Error: Invalid role "${opts.role}". Use BUYER, SELLER, ADMIN, L1_REFERRER, or L2_GROUP.`);
           process.exit(1);
         }
         where.role = role;
@@ -211,21 +211,41 @@ program
         (o) => o.status !== "COMPLETED" && o.status !== "CANCELLED"
       );
 
-      const intents = await prisma.buyIntent.count({ where: { buyerId: user.id } })
-        + await prisma.sellIntent.count({ where: { sellerId: user.id } });
+      const [buyIntentCount, sellIntentCount, tradeCreditCount] = await Promise.all([
+        prisma.buyIntent.count({ where: { buyerId: user.id } }),
+        prisma.sellIntent.count({ where: { sellerId: user.id } }),
+        prisma.tradeCredit.count({ where: { userId: user.id } }),
+      ]);
+      const intents = buyIntentCount + sellIntentCount;
 
       console.log(
-        `User: ${user.name}, role: ${user.role}, ${activeOrders.length} active order(s), ${intents} intent(s)`
+        `User: ${user.name} (${email}), Role: ${user.role}, Active orders: ${activeOrders.length}, Intents: ${intents}, Trade credits: ${tradeCreditCount}`
       );
 
       if (activeOrders.length > 0 && !opts.force) {
-        console.error(
-          `Warning: User has ${activeOrders.length} active order(s). Use --force to delete.`
+        console.log(
+          `User has ${activeOrders.length} active orders. Use --force to delete anyway.`
         );
         process.exit(1);
       }
 
-      // Import inline to avoid circular deps at top level
+      // Interactive confirmation
+      const answer = await new Promise<string>((resolve) => {
+        process.stdout.write(`Are you sure you want to delete ${email}? This cannot be undone. (y/N) `);
+        const { stdin } = process;
+        stdin.setEncoding("utf8");
+        stdin.resume();
+        stdin.once("data", (data) => {
+          stdin.pause();
+          resolve(data.toString().trim());
+        });
+      });
+
+      if (answer !== "y" && answer !== "Y") {
+        console.log("Aborted.");
+        process.exit(0);
+      }
+
       const { deleteUserCascade } = await import("./services/user.service");
       await deleteUserCascade(user.id, { force: !!opts.force });
 
@@ -244,8 +264,8 @@ program
   .action(async (role: string, opts: { expiresInDays: string }) => {
     try {
       const normalizedRole = role.toUpperCase();
-      if (!["BUYER", "SELLER"].includes(normalizedRole)) {
-        console.error(`Error: Invalid role "${role}". Use BUYER or SELLER.`);
+      if (!["BUYER", "SELLER", "L1_REFERRER", "L2_GROUP"].includes(normalizedRole)) {
+        console.error(`Error: Invalid role "${role}". Use BUYER, SELLER, L1_REFERRER, or L2_GROUP.`);
         process.exit(1);
       }
 
@@ -263,7 +283,7 @@ program
       await prisma.invite.create({
         data: {
           code,
-          role: normalizedRole as "BUYER" | "SELLER",
+          role: normalizedRole as "BUYER" | "SELLER" | "L1_REFERRER" | "L2_GROUP",
           createdById: admin.id,
           expiresAt,
         },
@@ -273,6 +293,116 @@ program
         `Invite created: ${code} (role: ${normalizedRole}, expires: ${expiresAt.toISOString().split("T")[0]})`
       );
       console.log(`Register link: http://localhost:5173/register?code=${code}`);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
+// user:create
+program
+  .command("user:create")
+  .description("Create a user with a specific role")
+  .argument("<email>", "User email")
+  .argument("<name>", "User name")
+  .option("--password <password>", "User password", "user123")
+  .option("--role <role>", "User role (BUYER, SELLER, L1_REFERRER, L2_GROUP)", "BUYER")
+  .option("--company <company>", "Company name")
+  .action(async (email: string, name: string, opts: { password: string; role: string; company?: string }) => {
+    try {
+      const role = opts.role.toUpperCase();
+      if (!["BUYER", "SELLER", "L1_REFERRER", "L2_GROUP"].includes(role)) {
+        console.error(`Error: Invalid role "${opts.role}". Use BUYER, SELLER, L1_REFERRER, or L2_GROUP.`);
+        process.exit(1);
+      }
+
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (existing) {
+        console.error(`Error: User with email "${email}" already exists.`);
+        process.exit(1);
+      }
+
+      const admin = await prisma.user.findFirst({ where: { role: "ADMIN" } });
+      if (!admin) {
+        console.error("Error: No admin user found. Create an admin first.");
+        process.exit(1);
+      }
+
+      const passwordHash = await bcrypt.hash(opts.password, 12);
+      await prisma.user.create({
+        data: {
+          email,
+          name,
+          passwordHash,
+          role: role as "BUYER" | "SELLER" | "L1_REFERRER" | "L2_GROUP",
+          companyName: opts.company,
+          invitedById: admin.id,
+          emailVerified: true,
+        },
+      });
+
+      console.log(`User created: ${email} (role: ${role}, password: ${opts.password})`);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
+// user:assign-l1
+program
+  .command("user:assign-l1")
+  .description("Assign an L1 referrer to a user")
+  .argument("<userEmail>", "Target user email")
+  .argument("<l1Email>", "L1 referrer email")
+  .action(async (userEmail: string, l1Email: string) => {
+    try {
+      const user = await prisma.user.findUnique({ where: { email: userEmail } });
+      if (!user) {
+        console.error(`Error: User "${userEmail}" not found.`);
+        process.exit(1);
+      }
+
+      const l1User = await prisma.user.findUnique({ where: { email: l1Email } });
+      if (!l1User || l1User.role !== "L1_REFERRER") {
+        console.error(`Error: "${l1Email}" is not an L1_REFERRER.`);
+        process.exit(1);
+      }
+
+      await prisma.user.update({
+        where: { email: userEmail },
+        data: { l1ReferrerId: l1User.id },
+      });
+
+      console.log(`Assigned L1 referrer "${l1Email}" to user "${userEmail}".`);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
+// user:assign-l2
+program
+  .command("user:assign-l2")
+  .description("Assign an L2 group to a user")
+  .argument("<userEmail>", "Target user email")
+  .argument("<l2Email>", "L2 group email")
+  .action(async (userEmail: string, l2Email: string) => {
+    try {
+      const user = await prisma.user.findUnique({ where: { email: userEmail } });
+      if (!user) {
+        console.error(`Error: User "${userEmail}" not found.`);
+        process.exit(1);
+      }
+
+      const l2User = await prisma.user.findUnique({ where: { email: l2Email } });
+      if (!l2User || l2User.role !== "L2_GROUP") {
+        console.error(`Error: "${l2Email}" is not an L2_GROUP.`);
+        process.exit(1);
+      }
+
+      await prisma.user.update({
+        where: { email: userEmail },
+        data: { l2GroupId: l2User.id },
+      });
+
+      console.log(`Assigned L2 group "${l2Email}" to user "${userEmail}".`);
     } finally {
       await prisma.$disconnect();
     }

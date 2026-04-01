@@ -16,6 +16,8 @@ export async function createInvite(data: {
   role: Role;
   expiresAt?: Date;
   createdById: string;
+  l1ReferrerId?: string | null;
+  l2GroupId?: string | null;
 }) {
   const code = generateCode();
   const expiresAt = data.expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -26,14 +28,22 @@ export async function createInvite(data: {
       role: data.role,
       createdById: data.createdById,
       expiresAt,
+      l1ReferrerId: data.l1ReferrerId || null,
+      l2GroupId: data.l2GroupId || null,
     },
   });
 
   return invite;
 }
 
-export async function listInvites() {
+export async function listInvites(filter?: { createdById?: string }) {
+  const where: Record<string, unknown> = {};
+  if (filter?.createdById) {
+    where.createdById = filter.createdById;
+  }
+
   const invites = await prisma.invite.findMany({
+    where,
     include: {
       createdBy: { select: { id: true, name: true, email: true } },
       usedBy: { select: { id: true, name: true, email: true } },

@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
-import { Typography, Form, Input, Button, Card, Tag, Space, Divider, message } from "antd";
+import { Typography, Form, Input, Button, Card, Tag, Space, Divider, List, Statistic, message } from "antd";
 import {
   EditOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
   LockOutlined,
   DeleteOutlined,
+  TrophyOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../stores/authStore";
 import { getProfile, updateProfile, forgotPassword } from "../../api/auth";
+import { getMyCredits } from "../../api/credits";
+import type { CreditsResponse } from "../../api/credits";
 import DeleteAccountModal from "../../components/DeleteAccountModal";
 
 const { Title, Text } = Typography;
@@ -36,6 +39,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [creditsData, setCreditsData] = useState<CreditsResponse | null>(null);
   const [profile, setProfile] = useState<{
     email: string;
     name: string;
@@ -59,6 +63,7 @@ export default function SettingsPage() {
         companyWebsite: data.companyWebsite || "",
       });
     });
+    getMyCredits().then(setCreditsData).catch(() => {});
   }, [form]);
 
   const handleSave = async (values: ProfileValues) => {
@@ -221,6 +226,48 @@ export default function SettingsPage() {
             </Text>
           </div>
         </Space>
+      </Card>
+
+      {/* Trade Record Section */}
+      <Card title={t("tradeCredits.title")} style={{ marginBottom: 24 }}>
+        <Statistic
+          title={t("tradeCredits.totalCredits")}
+          value={creditsData?.totalCredits ?? 0}
+          prefix={<TrophyOutlined />}
+          valueStyle={{ color: "#faad14", fontSize: 36 }}
+          style={{ marginBottom: 16 }}
+        />
+        <Space size="large" wrap>
+          {(creditsData?.directCredits ?? 0) > 0 && (
+            <Text>{t("tradeCredits.directCredits")}: {creditsData!.directCredits}</Text>
+          )}
+          {(creditsData?.l2Credits ?? 0) > 0 && (
+            <Text>{t("tradeCredits.groupCredits")}: {creditsData!.l2Credits}</Text>
+          )}
+          {(creditsData?.l1Credits ?? 0) > 0 && (
+            <Text>{t("tradeCredits.referrerCredits")}: {creditsData!.l1Credits}</Text>
+          )}
+        </Space>
+        {creditsData && creditsData.credits.length > 0 ? (
+          <List
+            style={{ marginTop: 16 }}
+            size="small"
+            dataSource={creditsData.credits.slice(0, 10)}
+            renderItem={(item) => (
+              <List.Item>
+                <List.Item.Meta
+                  title={item.order.product}
+                  description={new Date(item.createdAt).toLocaleDateString()}
+                />
+                <Tag color={item.creditType === "DIRECT" ? "blue" : item.creditType === "L2_GROUP" ? "cyan" : "purple"}>
+                  {t(`tradeCredits.creditType.${item.creditType}`)}
+                </Tag>
+              </List.Item>
+            )}
+          />
+        ) : (
+          <div style={{ color: "#8c8c8c", marginTop: 16 }}>{t("tradeCredits.noCreditsYet")}</div>
+        )}
       </Card>
 
       {/* Danger Zone */}

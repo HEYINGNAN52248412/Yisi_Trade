@@ -1,11 +1,12 @@
 import prisma from "../utils/prisma";
 import { OrderStatus } from "@prisma/client";
+import { distributeCreditForOrder, revokeCreditForOrder } from "./tradeCredit.service";
 
 const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   MATCHED: ["IN_PROGRESS", "CANCELLED"],
   IN_PROGRESS: ["MEETING_SCHEDULED", "COMPLETED", "CANCELLED"],
   MEETING_SCHEDULED: ["IN_PROGRESS", "COMPLETED", "CANCELLED"],
-  COMPLETED: [],
+  COMPLETED: ["IN_PROGRESS"],
   CANCELLED: [],
 };
 
@@ -173,6 +174,8 @@ export async function updateOrderStatus(id: string, status: OrderStatus) {
     );
   }
 
+  const previousStatus = order.status;
+
   const updated = await prisma.order.update({
     where: { id },
     data: { status },
@@ -184,6 +187,13 @@ export async function updateOrderStatus(id: string, status: OrderStatus) {
       checklist: true,
     },
   });
+
+  // Distribute credits when completed, revoke if moving away from completed
+  if (status === "COMPLETED") {
+    await distributeCreditForOrder(id);
+  } else if (previousStatus === "COMPLETED") {
+    await revokeCreditForOrder(id);
+  }
 
   return updated;
 }
@@ -244,6 +254,7 @@ export async function unmatchOrder(id: string) {
     }
 
     await tx.message.deleteMany({ where: { orderId: id } });
+    await tx.tradeCredit.deleteMany({ where: { orderId: id } });
 
     await tx.order.delete({ where: { id } });
 
@@ -272,6 +283,7 @@ export async function deleteOrder(id: string, options: { force?: boolean } = {})
     }
 
     await tx.message.deleteMany({ where: { orderId: id } });
+    await tx.tradeCredit.deleteMany({ where: { orderId: id } });
 
     await tx.order.delete({ where: { id } });
 

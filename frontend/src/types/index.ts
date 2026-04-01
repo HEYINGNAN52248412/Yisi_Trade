@@ -1,8 +1,10 @@
+export type Role = "ADMIN" | "L1_REFERRER" | "L2_GROUP" | "BUYER" | "SELLER";
+
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: "ADMIN" | "BUYER" | "SELLER";
+  role: Role;
   companyName?: string | null;
   operationLocation?: string | null;
   businessSector?: string | null;
@@ -13,17 +15,21 @@ export interface User {
   createdAt: string;
   updatedAt: string;
   invitedBy?: { id: string; name: string; email: string } | null;
+  l1Referrer?: { id: string; name: string; email: string } | null;
+  l2Group?: { id: string; name: string; email: string } | null;
 }
 
 export interface Invite {
   id: string;
   code: string;
-  role: "BUYER" | "SELLER";
+  role: Role;
   createdById: string;
   createdBy?: { id: string; name: string; email: string };
   expiresAt: string;
   usedById?: string | null;
   usedBy?: { id: string; name: string; email: string } | null;
+  l1ReferrerId?: string | null;
+  l2GroupId?: string | null;
   status: "PENDING" | "USED" | "EXPIRED";
   createdAt: string;
   shareableLink?: string;

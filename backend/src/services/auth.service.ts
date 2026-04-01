@@ -77,6 +77,8 @@ export async function registerUser(data: {
         businessSector: data.businessSector,
         companyWebsite: data.companyWebsite,
         invitedById: invite.createdById,
+        l1ReferrerId: invite.l1ReferrerId || null,
+        l2GroupId: invite.l2GroupId || null,
         verificationToken,
         verificationTokenExpiresAt,
       },

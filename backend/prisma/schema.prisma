@@ -9,6 +9,8 @@ datasource db {
 
 enum Role {
   ADMIN
+  L1_REFERRER
+  L2_GROUP
   BUYER
   SELLER
 }
@@ -57,6 +59,12 @@ model User {
   invitedById         String?
   invitedBy           User?      @relation("UserInvites", fields: [invitedById], references: [id])
   invitees            User[]     @relation("UserInvites")
+  l1ReferrerId        String?
+  l1Referrer          User?      @relation("L1Referrals", fields: [l1ReferrerId], references: [id], onDelete: SetNull)
+  l1Referrals         User[]     @relation("L1Referrals")
+  l2GroupId           String?
+  l2Group             User?      @relation("L2Members", fields: [l2GroupId], references: [id], onDelete: SetNull)
+  l2Members           User[]     @relation("L2Members")
   emailVerified                Boolean    @default(false)
   verificationToken            String?    @unique
   verificationTokenExpiresAt   DateTime?
@@ -77,8 +85,11 @@ model User {
   checklistUpdates    Checklist[]
   sentMessages        Message[]  @relation("SentMessages")
   receivedMessages    Message[]  @relation("ReceivedMessages")
+  tradeCredits        TradeCredit[]
 
   @@index([email])
+  @@index([l1ReferrerId])
+  @@index([l2GroupId])
 }
 
 model Invite {
@@ -90,6 +101,8 @@ model Invite {
   expiresAt   DateTime
   usedById    String?      @unique
   usedBy      User?        @relation("InviteUser", fields: [usedById], references: [id])
+  l1ReferrerId String?
+  l2GroupId    String?
   status      InviteStatus @default(PENDING)
   createdAt   DateTime     @default(now())
 
@@ -142,6 +155,7 @@ model Order {
 
   checklist     Checklist?
   messages      Message[]
+  tradeCredits  TradeCredit[]
 
   @@index([buyerId])
   @@index([sellerId])
@@ -177,4 +191,18 @@ model Message {
   createdAt   DateTime @default(now())
 
   @@index([recipientId])
+}
+
+model TradeCredit {
+  id         String   @id @default(uuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  role       Role
+  creditType String
+  createdAt  DateTime @default(now())
+
+  @@unique([orderId, userId])
+  @@index([userId])
 }

@@ -7,6 +7,9 @@ import adminRoutes from "./routes/admin.routes";
 import intentRoutes from "./routes/intent.routes";
 import orderRoutes from "./routes/order.routes";
 import messageRoutes from "./routes/message.routes";
+import l1Routes from "./routes/l1.routes";
+import l2Routes from "./routes/l2.routes";
+import creditRoutes from "./routes/credit.routes";
 import 'dotenv/config';
 
 const app = express();
@@ -20,6 +23,9 @@ app.use("/api/admin/users", adminRoutes);
 app.use("/api/intents", intentRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/l1", l1Routes);
+app.use("/api/l2", l2Routes);
+app.use("/api/credits", creditRoutes);
 
 app.get("/api/health", (_req, res) => {
   res.json({ success: true, data: { status: "ok" } });
